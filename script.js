@@ -1,4 +1,6 @@
+
 const API_URL = "https://grass-on-bugs.onrender.com";
+const TOKEN_KEY = "grassOnBugsToken";
 
 // ELEMENTOS PRINCIPALES
 const input = document.getElementById("imageInput");
@@ -6,24 +8,487 @@ const preview = document.getElementById("preview");
 const previewImage = document.getElementById("previewImage");
 const fileName = document.getElementById("fileName");
 const dropArea = document.getElementById("dropArea");
-
 const loadingMessage = document.getElementById("loadingMessage");
 const errorMessage = document.getElementById("errorMessage");
-
 const identificationResult = document.getElementById("identificationResult");
 const resultContent = document.getElementById("resultContent");
-
 const historyList = document.getElementById("historyList");
 const historyCount = document.getElementById("historyCount");
-
 const questionForm = document.getElementById("questionForm");
 const questionInput = document.getElementById("questionInput");
 const chatMessages = document.getElementById("chatMessages");
 const questionStatus = document.getElementById("questionStatus");
 const sendQuestion = document.getElementById("sendQuestion");
 
+// AUTENTICACION
+const authSection = document.getElementById("authSection");
+const loginForm = document.getElementById("loginForm");
+const registerForm = document.getElementById("registerForm");
+const resetForm = document.getElementById("resetForm");
+const forgotForm = document.getElementById("forgotForm");
+const authMessage = document.getElementById("authMessage");
+const authTitle = document.getElementById("authTitle");
+const authSubtitle = document.getElementById("authSubtitle");
+const accountArea = document.getElementById("accountArea");
+const accountName = document.getElementById("accountName");
+const scanSection = document.getElementById("escanear");
+const historySection = document.getElementById("historial");
+
 let currentInsectInfo = "";
 let analyzing = false;
+let currentUser = null;
+let resetToken = new URLSearchParams(window.location.search).get("token");
+
+// ======================================
+// SESION Y AUTENTICACION
+// ======================================
+
+function getToken() {
+    return localStorage.getItem(TOKEN_KEY);
+}
+
+function saveSession(data) {
+    if (!data || !data.token || !data.usuario) {
+        throw new Error("El servidor no devolvió una sesión válida.");
+    }
+
+    localStorage.setItem(TOKEN_KEY, data.token);
+    currentUser = data.usuario;
+
+    updateAccessUI();
+    loadHistory();
+}
+
+function clearSession() {
+    localStorage.removeItem(TOKEN_KEY);
+    currentUser = null;
+    updateAccessUI();
+}
+
+async function apiFetch(url, options = {}) {
+    const headers = new Headers(options.headers || {});
+    const token = getToken();
+
+    if (token) {
+        headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    const response = await fetch(url, { ...options, headers });
+
+    if (response.status === 401 && token) {
+        clearSession();
+        showAuthForm("login");
+        showAuthMessage(
+            "Tu sesión expiró. Inicia sesión nuevamente.",
+            "error"
+        );
+    }
+
+    return response;
+}
+
+function updateAccessUI() {
+    const loggedIn = Boolean(currentUser && getToken());
+
+    authSection.hidden = loggedIn;
+    scanSection.hidden = !loggedIn;
+    historySection.hidden = !loggedIn;
+    accountArea.hidden = !loggedIn;
+
+    if (loggedIn) {
+        accountName.textContent =
+            `Hola, ${currentUser.name || currentUser.email}`;
+    }
+
+    if (!loggedIn) {
+        historyList.innerHTML =
+            '<p class="history-loading">Inicia sesión para consultar tu historial.</p>';
+
+        historyCount.textContent = "0 registros";
+    }
+}
+
+function showAuthMessage(message, type = "info") {
+    authMessage.textContent = message;
+    authMessage.className = `auth-message ${type}`;
+    authMessage.hidden = false;
+}
+
+function clearAuthMessage() {
+    authMessage.textContent = "";
+    authMessage.hidden = true;
+    authMessage.className = "auth-message";
+}
+
+function showAuthForm(formName) {
+    [loginForm, registerForm, resetForm, forgotForm].forEach(form => {
+        form.hidden = true;
+    });
+
+    const forms = {
+        login: loginForm,
+        register: registerForm,
+        reset: resetForm,
+        forgot: forgotForm
+    };
+
+    if (forms[formName]) {
+        forms[formName].hidden = false;
+    }
+
+    document.getElementById("loginLinks").hidden =
+        formName !== "login";
+
+    document.getElementById("registerLinks").hidden =
+        formName !== "register";
+
+    document.getElementById("forgotLinks").hidden =
+        formName !== "forgot";
+
+    clearAuthMessage();
+
+    const titles = {
+        login: [
+            "Bienvenido de nuevo",
+            "Inicia sesión para continuar explorando."
+        ],
+        register: [
+            "Crea tu cuenta",
+            "Guarda tus descubrimientos y consulta tu historial."
+        ],
+        reset: [
+            "Nueva contraseña",
+            "Elige una contraseña segura para tu cuenta."
+        ],
+        forgot: [
+            "Recuperar contraseña",
+            "Te enviaremos un enlace a tu correo si existe una cuenta."
+        ]
+    };
+
+    authTitle.textContent = titles[formName][0];
+    authSubtitle.textContent = titles[formName][1];
+}
+
+// VALIDAR SESION AL ABRIR LA PAGINA
+async function initializeAuth() {
+    updateAccessUI();
+
+    // Si viene desde el enlace de recuperación
+    if (resetToken) {
+        showAuthForm("reset");
+        resetForm.elements.token.value = resetToken;
+        return;
+    }
+
+    const token = getToken();
+
+    if (!token) {
+        showAuthForm("login");
+        return;
+    }
+
+    try {
+        const response = await apiFetch(`${API_URL}/api/auth/me`);
+        const data = await response.json();
+
+        if (!response.ok || data.estado !== "correcto") {
+            throw new Error(data.mensaje || "Sesión no válida.");
+        }
+
+        currentUser = data.usuario;
+        updateAccessUI();
+
+        await loadHistory();
+
+    } catch (error) {
+        clearSession();
+        showAuthForm("login");
+    }
+}
+
+// ======================================
+// INICIO DE SESION
+// ======================================
+
+loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearAuthMessage();
+
+    const email = loginForm.elements.email.value.trim();
+    const password = loginForm.elements.password.value;
+
+    try {
+        const response = await fetch(`${API_URL}/api/auth/login`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ email, password })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.estado !== "correcto") {
+            throw new Error(
+                data.mensaje || "No se pudo iniciar sesión."
+            );
+        }
+
+        saveSession(data);
+        loginForm.reset();
+
+    } catch (error) {
+        showAuthMessage(error.message, "error");
+    }
+});
+
+// ======================================
+// REGISTRO
+// ======================================
+
+registerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearAuthMessage();
+
+    const name = registerForm.elements.name.value.trim();
+    const email = registerForm.elements.email.value.trim();
+    const password = registerForm.elements.password.value;
+    const confirmPassword =
+        registerForm.elements.confirmPassword.value;
+
+    if (password !== confirmPassword) {
+        showAuthMessage(
+            "Las contraseñas no coinciden.",
+            "error"
+        );
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API_URL}/api/auth/register`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                name,
+                email,
+                password
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.estado !== "correcto") {
+            throw new Error(
+                data.mensaje || "No se pudo crear la cuenta."
+            );
+        }
+
+        saveSession(data);
+        registerForm.reset();
+
+    } catch (error) {
+        showAuthMessage(error.message, "error");
+    }
+});
+
+// ======================================
+// RECUPERAR CONTRASEÑA
+// ======================================
+
+forgotForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearAuthMessage();
+
+    try {
+        const response = await fetch(
+            `${API_URL}/api/auth/forgot-password`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    email: forgotForm.elements.email.value.trim()
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.mensaje || "No se pudo enviar la solicitud."
+            );
+        }
+
+        showAuthMessage(data.mensaje, "success");
+        forgotForm.reset();
+
+    } catch (error) {
+        showAuthMessage(error.message, "error");
+    }
+});
+
+// CAMBIAR CONTRASEÑA
+resetForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearAuthMessage();
+
+    const token = resetForm.elements.token.value.trim();
+    const password = resetForm.elements.password.value;
+    const confirmPassword =
+        resetForm.elements.confirmPassword.value;
+
+    if (password !== confirmPassword) {
+        showAuthMessage(
+            "Las contraseñas no coinciden.",
+            "error"
+        );
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `${API_URL}/api/auth/reset-password`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    token,
+                    password
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || data.estado !== "correcto") {
+            throw new Error(
+                data.mensaje || "No se pudo cambiar la contraseña."
+            );
+        }
+
+        resetForm.reset();
+        resetToken = null;
+
+        window.history.replaceState(
+            {},
+            document.title,
+            window.location.pathname
+        );
+
+        showAuthForm("login");
+
+        showAuthMessage(
+            "Contraseña actualizada. Ya puedes iniciar sesión.",
+            "success"
+        );
+
+    } catch (error) {
+        showAuthMessage(error.message, "error");
+    }
+});
+
+// CAMBIAR ENTRE FORMULARIOS
+document.getElementById("showRegister").addEventListener(
+    "click",
+    () => showAuthForm("register")
+);
+
+document.getElementById("showLogin").addEventListener(
+    "click",
+    () => showAuthForm("login")
+);
+
+document.getElementById("showForgot").addEventListener(
+    "click",
+    () => showAuthForm("forgot")
+);
+
+document.getElementById("backToLogin").addEventListener(
+    "click",
+    () => showAuthForm("login")
+);
+
+// CERRAR SESION
+document.getElementById("logoutButton").addEventListener("click", () => {
+    clearSession();
+    showAuthForm("login");
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
+});
+
+// ======================================
+// INICIO DE SESION CON GOOGLE
+// ======================================
+
+window.handleGoogleCredential = async function (response) {
+    try {
+        const result = await fetch(`${API_URL}/api/auth/google`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                credential: response.credential
+            })
+        });
+
+        const data = await result.json();
+
+        if (!result.ok || data.estado !== "correcto") {
+            throw new Error(
+                data.mensaje || "No se pudo iniciar sesión con Google."
+            );
+        }
+
+        saveSession(data);
+
+    } catch (error) {
+        showAuthMessage(error.message, "error");
+    }
+};
+
+function initializeGoogleButton() {
+    const clientId = document.querySelector(
+        'meta[name="google-client-id"]'
+    )?.content;
+
+    const container = document.getElementById("googleButton");
+
+    if (!clientId || clientId.includes("REEMPLAZAR")) {
+        container.innerHTML =
+            '<p class="google-note">El acceso con Google estará disponible cuando configuremos las credenciales.</p>';
+        return;
+    }
+
+    if (!window.google?.accounts?.id) {
+        container.innerHTML =
+            '<p class="google-note">No se pudo cargar el acceso de Google. Recarga la página.</p>';
+        return;
+    }
+
+    window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: window.handleGoogleCredential
+    });
+
+    window.google.accounts.id.renderButton(container, {
+        theme: "outline",
+        size: "large",
+        shape: "pill",
+        text: "continue_with",
+        width: 280
+    });
+}
 
 // ======================================
 // MOSTRAR IMAGEN
@@ -34,8 +499,8 @@ function showImage(file) {
 
     const reader = new FileReader();
 
-    reader.onload = (e) => {
-        previewImage.src = e.target.result;
+    reader.onload = (event) => {
+        previewImage.src = event.target.result;
         fileName.textContent = file.name;
         preview.hidden = false;
     };
@@ -43,10 +508,7 @@ function showImage(file) {
     reader.readAsDataURL(file);
 }
 
-// ======================================
-// MENSAJES DE ESTADO
-// ======================================
-
+// MENSAJES DE ERROR
 function showError(message) {
     errorMessage.textContent = message;
     errorMessage.hidden = false;
@@ -64,6 +526,11 @@ function hideError() {
 async function identifyImage(file) {
     if (analyzing) return;
 
+    if (!getToken()) {
+        showError("Inicia sesión para identificar un insecto.");
+        return;
+    }
+
     if (!file || !file.type.startsWith("image/")) {
         showError("Selecciona una imagen válida.");
         return;
@@ -79,23 +546,27 @@ async function identifyImage(file) {
     hideError();
     identificationResult.hidden = true;
     loadingMessage.hidden = false;
-
     currentInsectInfo = "";
 
     try {
         const formData = new FormData();
         formData.append("image", file);
 
-        const response = await fetch(`${API_URL}/api/identify`, {
-            method: "POST",
-            body: formData
-        });
+        const response = await apiFetch(
+            `${API_URL}/api/identify`,
+            {
+                method: "POST",
+                body: formData
+            }
+        );
 
         const result = await response.json();
 
         if (!response.ok || result.estado !== "correcto") {
             throw new Error(
-                result.mensaje || result.error || "No se pudo analizar la imagen."
+                result.mensaje ||
+                result.error ||
+                "No se pudo analizar la imagen."
             );
         }
 
@@ -105,13 +576,10 @@ async function identifyImage(file) {
 
         identificationResult.hidden = false;
 
-        // Reiniciar conversación
         resetChat();
 
-        // Actualizar historial
         await loadHistory();
 
-        // Mostrar resultados
         identificationResult.scrollIntoView({
             behavior: "smooth",
             block: "start"
@@ -119,7 +587,11 @@ async function identifyImage(file) {
 
     } catch (error) {
         console.error("Error al identificar:", error);
-        showError(error.message || "No se pudo conectar con el servidor.");
+
+        showError(
+            error.message || "No se pudo conectar con el servidor."
+        );
+
     } finally {
         analyzing = false;
         loadingMessage.hidden = true;
@@ -150,7 +622,7 @@ function renderResult(text) {
         "Recomendaciones:"
     ];
 
-    lines.forEach((line) => {
+    lines.forEach(line => {
         const paragraph = document.createElement("p");
         const cleanLine = line.trim();
 
@@ -158,7 +630,7 @@ function renderResult(text) {
             paragraph.className = "result-space";
             paragraph.textContent = " ";
         } else {
-            const label = labels.find((item) =>
+            const label = labels.find(item =>
                 cleanLine.toLowerCase().startsWith(item.toLowerCase())
             );
 
@@ -167,8 +639,11 @@ function renderResult(text) {
                 strong.textContent = label + " ";
 
                 paragraph.appendChild(strong);
+
                 paragraph.appendChild(
-                    document.createTextNode(cleanLine.slice(label.length).trim())
+                    document.createTextNode(
+                        cleanLine.slice(label.length).trim()
+                    )
                 );
             } else {
                 paragraph.textContent = cleanLine;
@@ -191,15 +666,17 @@ document.getElementById("tipsButton").addEventListener("click", () => {
     tips.hidden = !tips.hidden;
 
     document.getElementById("tipsButton").textContent =
-        tips.hidden ? "Consejos para la foto" : "Ocultar consejos";
+        tips.hidden
+            ? "Consejos para la foto"
+            : "Ocultar consejos";
 });
 
 // ======================================
 // SELECCIONAR IMAGEN
 // ======================================
 
-input.addEventListener("change", (e) => {
-    const file = e.target.files[0];
+input.addEventListener("change", event => {
+    const file = event.target.files[0];
 
     if (!file) return;
 
@@ -207,10 +684,7 @@ input.addEventListener("change", (e) => {
     identifyImage(file);
 });
 
-// ======================================
 // ELIMINAR IMAGEN
-// ======================================
-
 document.getElementById("removeImage").addEventListener("click", () => {
     if (analyzing) return;
 
@@ -218,29 +692,30 @@ document.getElementById("removeImage").addEventListener("click", () => {
     previewImage.removeAttribute("src");
     preview.hidden = true;
     fileName.textContent = "";
+
     hideError();
 });
 
 // ======================================
-// ARRASTRAR Y SOLTAR IMÁGENES
+// ARRASTRAR Y SOLTAR IMAGENES
 // ======================================
 
-["dragenter", "dragover"].forEach((eventName) => {
-    dropArea.addEventListener(eventName, (e) => {
-        e.preventDefault();
+["dragenter", "dragover"].forEach(eventName => {
+    dropArea.addEventListener(eventName, event => {
+        event.preventDefault();
         dropArea.classList.add("dragover");
     });
 });
 
-["dragleave", "drop"].forEach((eventName) => {
-    dropArea.addEventListener(eventName, (e) => {
-        e.preventDefault();
+["dragleave", "drop"].forEach(eventName => {
+    dropArea.addEventListener(eventName, event => {
+        event.preventDefault();
         dropArea.classList.remove("dragover");
     });
 });
 
-dropArea.addEventListener("drop", (e) => {
-    const file = e.dataTransfer.files[0];
+dropArea.addEventListener("drop", event => {
+    const file = event.dataTransfer.files[0];
 
     if (!file) return;
 
@@ -250,19 +725,23 @@ dropArea.addEventListener("drop", (e) => {
 });
 
 // ======================================
-// HISTORIAL
+// HISTORIAL INDIVIDUAL
 // ======================================
 
 async function loadHistory() {
+    if (!getToken()) return;
+
     historyList.innerHTML =
         '<p class="history-loading">Cargando historial...</p>';
 
     try {
-        const response = await fetch(`${API_URL}/api/history`);
+        const response = await apiFetch(`${API_URL}/api/history`);
         const data = await response.json();
 
         if (!response.ok || data.estado !== "correcto") {
-            throw new Error("No se pudo cargar el historial.");
+            throw new Error(
+                data.mensaje || "No se pudo cargar el historial."
+            );
         }
 
         historyList.replaceChildren();
@@ -276,8 +755,9 @@ async function loadHistory() {
             return;
         }
 
-        data.historial.forEach((item) => {
+        data.historial.forEach(item => {
             const button = document.createElement("button");
+
             button.type = "button";
             button.className = "history-item";
 
@@ -285,23 +765,25 @@ async function loadHistory() {
             info.className = "history-info";
 
             const name = document.createElement("strong");
-            name.textContent = item.nombre_archivo;
+            name.textContent =
+                item.nombre_archivo || "Imagen sin nombre";
 
             const date = document.createElement("small");
 
-            date.textContent = new Date(item.fecha).toLocaleString("es-CO", {
-                dateStyle: "medium",
-                timeStyle: "short"
-            });
+            date.textContent = new Date(item.fecha).toLocaleString(
+                "es-CO",
+                {
+                    dateStyle: "medium",
+                    timeStyle: "short"
+                }
+            );
 
-            info.appendChild(name);
-            info.appendChild(date);
+            info.append(name, date);
 
             const arrow = document.createElement("span");
             arrow.textContent = "↗";
 
-            button.appendChild(info);
-            button.appendChild(arrow);
+            button.append(info, arrow);
 
             button.addEventListener("click", () => {
                 loadHistoryDetail(item.id_identificacion);
@@ -319,27 +801,30 @@ async function loadHistory() {
 }
 
 // ======================================
-// RECUPERAR IDENTIFICACIÓN ANTERIOR
+// RECUPERAR IDENTIFICACION ANTERIOR
 // ======================================
 
 async function loadHistoryDetail(id) {
     try {
         identificationResult.hidden = true;
         loadingMessage.hidden = false;
+
         hideError();
 
-        const response = await fetch(`${API_URL}/api/history/${id}`);
+        const response = await apiFetch(
+            `${API_URL}/api/history/${id}`
+        );
+
         const data = await response.json();
 
         if (!response.ok || data.estado !== "correcto") {
             throw new Error(
-                data.mensaje || "No se pudo recuperar esta identificación."
+                data.mensaje ||
+                "No se pudo recuperar esta identificación."
             );
         }
 
-        const identificacion = data.identificacion;
-
-        currentInsectInfo = identificacion.resultado;
+        currentInsectInfo = data.identificacion.resultado;
 
         renderResult(currentInsectInfo);
 
@@ -355,6 +840,7 @@ async function loadHistoryDetail(id) {
     } catch (error) {
         console.error("Error al recuperar historial:", error);
         showError(error.message);
+
     } finally {
         loadingMessage.hidden = true;
     }
@@ -391,8 +877,8 @@ function resetChat() {
 // HACER PREGUNTAS A GEMINI
 // ======================================
 
-questionForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
+questionForm.addEventListener("submit", async event => {
+    event.preventDefault();
 
     const question = questionInput.value.trim();
 
@@ -404,19 +890,23 @@ questionForm.addEventListener("submit", async (e) => {
     questionInput.disabled = true;
     sendQuestion.disabled = true;
 
-    questionStatus.textContent = "Gemini está preparando una respuesta...";
+    questionStatus.textContent =
+        "Gemini está preparando una respuesta...";
 
     try {
-        const response = await fetch(`${API_URL}/api/ask`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                question,
-                insectInfo: currentInsectInfo
-            })
-        });
+        const response = await apiFetch(
+            `${API_URL}/api/ask`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    question,
+                    insectInfo: currentInsectInfo
+                })
+            }
+        );
 
         const data = await response.json();
 
@@ -432,7 +922,6 @@ questionForm.addEventListener("submit", async (e) => {
 
     } catch (error) {
         console.error("Error en el chat:", error);
-
         questionStatus.textContent = error.message;
 
     } finally {
@@ -443,13 +932,13 @@ questionForm.addEventListener("submit", async (e) => {
 });
 
 // ======================================
-// NUEVO ANÁLISIS
+// NUEVO ANALISIS
 // ======================================
 
 document.getElementById("newAnalysis").addEventListener("click", () => {
     input.value = "";
-    previewImage.removeAttribute("src");
 
+    previewImage.removeAttribute("src");
     preview.hidden = true;
     identificationResult.hidden = true;
     loadingMessage.hidden = true;
@@ -465,7 +954,9 @@ document.getElementById("newAnalysis").addEventListener("click", () => {
 });
 
 // ======================================
-// INICIAR HISTORIAL
+// INICIAR
 // ======================================
 
-loadHistory();
+initializeAuth();
+
+window.addEventListener("load", initializeGoogleButton);
