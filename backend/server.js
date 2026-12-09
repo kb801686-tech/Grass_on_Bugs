@@ -542,8 +542,8 @@ app.post("/api/auth/forgot-password", async (req, res) => {
             [usuarios[0].id_usuario, tokenHash, expira]
         );
 
-        const enlace =
-            `${FRONTEND_URL}/restablecer-contrasena?token=${encodeURIComponent(token)}`;
+            const enlace =
+             `${FRONTEND_URL}/?token=${encodeURIComponent(token)}`;
 
         const mailer = getMailer();
 
