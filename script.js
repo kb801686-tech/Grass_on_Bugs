@@ -602,58 +602,132 @@ async function identifyImage(file) {
 // MOSTRAR RESULTADO DE GEMINI
 // ======================================
 
+
 function renderResult(text) {
     resultContent.replaceChildren();
 
-    const container = document.createElement("div");
-    container.className = "result-text";
-
-    const lines = String(text).split("\n");
-
-    const labels = [
-        "Nombre común:",
-        "Nombre cientifico:",
-        "Nombre científico:",
-        "Descripción:",
-        "Relacion con las plantas:",
-        "Relación con las plantas:",
-        "¿Es beneficioso o perjudicial?",
-        "Nivel de riesgo:",
-        "Recomendaciones:"
+    const campos = [
+        {
+            clave: "Nombre común",
+            variantes: ["Nombre común:", "Nombre comun:"],
+            icono: "🐞",
+            clase: "full-width"
+        },
+        {
+            clave: "Nombre científico",
+            variantes: ["Nombre científico:", "Nombre cientifico:"],
+            icono: "🔬"
+        },
+        {
+            clave: "Descripción",
+            variantes: ["Descripción:", "Descripcion:"],
+            icono: "📋"
+        },
+        {
+            clave: "Relación con las plantas",
+            variantes: [
+                "Relación con las plantas:",
+                "Relacion con las plantas:"
+            ],
+            icono: "🌱"
+        },
+        {
+            clave: "Beneficio o perjuicio",
+            variantes: [
+                "¿Es beneficioso o perjudicial?",
+                "Es beneficioso o perjudicial:"
+            ],
+            icono: "⚖️"
+        },
+        {
+            clave: "Nivel de riesgo",
+            variantes: ["Nivel de riesgo:"],
+            icono: "⚠️"
+        },
+        {
+            clave: "Recomendaciones",
+            variantes: ["Recomendaciones:"],
+            icono: "💡",
+            clase: "full-width"
+        }
     ];
 
-    lines.forEach(line => {
-        const paragraph = document.createElement("p");
-        const cleanLine = line.trim();
+    const datos = {};
+    campos.forEach(campo => datos[campo.clave] = []);
 
-        if (!cleanLine) {
-            paragraph.className = "result-space";
-            paragraph.textContent = " ";
-        } else {
-            const label = labels.find(item =>
-                cleanLine.toLowerCase().startsWith(item.toLowerCase())
+    let campoActual = "Descripción";
+
+    const normalizar = valor =>
+        valor.toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .trim();
+
+    String(text).split("\n").forEach(linea => {
+        const limpia = linea.trim();
+
+        if (!limpia) return;
+
+        const encontrado = campos.find(campo =>
+            campo.variantes.some(etiqueta =>
+                normalizar(limpia).startsWith(normalizar(etiqueta))
+            )
+        );
+
+        if (encontrado) {
+            campoActual = encontrado.clave;
+
+            const etiqueta = encontrado.variantes.find(etiqueta =>
+                normalizar(limpia).startsWith(normalizar(etiqueta))
             );
 
-            if (label) {
-                const strong = document.createElement("strong");
-                strong.textContent = label + " ";
+            const contenido = limpia.slice(etiqueta.length).trim();
 
-                paragraph.appendChild(strong);
+            if (contenido) {
+                datos[campoActual].push(contenido);
+            }
+        } else {
+            datos[campoActual].push(limpia);
+        }
+    });
 
-                paragraph.appendChild(
-                    document.createTextNode(
-                        cleanLine.slice(label.length).trim()
-                    )
-                );
+    campos.forEach(campo => {
+        const contenido = datos[campo.clave].join("\n").trim();
+
+        if (!contenido) return;
+
+        const tarjeta = document.createElement("article");
+        tarjeta.className = "result-card";
+
+        if (campo.clase) {
+            tarjeta.classList.add(campo.clase);
+        }
+
+        if (campo.clave === "Nivel de riesgo") {
+            tarjeta.classList.add("risk-card");
+
+            const riesgo = normalizar(contenido);
+
+            if (riesgo.includes("alto")) {
+                tarjeta.classList.add("risk-high");
+            } else if (riesgo.includes("medio")) {
+                tarjeta.classList.add("risk-medium");
             } else {
-                paragraph.textContent = cleanLine;
+                tarjeta.classList.add("risk-low");
             }
         }
 
-        container.appendChild(paragraph);
-    });
+        const titulo = document.createElement("h3");
+        titulo.textContent = `${campo.icono} ${campo.clave}`;
 
-    resultContent.appendChild(container);
+        const parrafo = document.createElement("p");
+        parrafo.textContent = contenido;
+
+        tarjeta.appendChild(titulo);
+        tarjeta.appendChild(parrafo);
+
+        resultContent.appendChild(tarjeta);
+    });
 }
 
 // ======================================
