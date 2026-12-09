@@ -796,6 +796,152 @@ INSTRUCCIONES:
                             resultadoIA,
                             nombreArchivo
                         ]
+
+// OBTENER UN ANALISIS SOLO SI PERTENECE AL USUARIO
+app.get("/api/history/:id", authMiddleware, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return res.status(400).json({
+                estado: "error",
+                mensaje: "El identificador no es válido."
+            });
+        }
+
+        const [resultados] = await db.query(
+            `SELECT a.id_analisis,
+                    a.resultado,
+                    h.nombre_archivo,
+                    h.fecha_consulta AS fecha
+             FROM historial_usuario h
+             INNER JOIN analisis_imagenes a
+                ON a.id_analisis = h.id_analisis
+             WHERE h.id_usuario = ?
+               AND h.id_analisis = ?
+             LIMIT 1`,
+            [req.usuario.id_usuario, id]
+        );
+
+        if (!resultados.length) {
+            return res.status(404).json({
+                estado: "error",
+                mensaje: "No se encontró esta identificación en tu historial."
+            });
+        }
+
+        res.json({
+            estado: "correcto",
+            identificacion: resultados[0]
+        });
+
+    } catch (error) {
+        console.error("Error al recuperar identificación:", error.message);
+
+        res.status(500).json({
+            estado: "error",
+            mensaje: "No se pudo recuperar esta identificación."
+        });
+    }
+});
+
+// IDENTIFICAR INSECTO Y GUARDARLO EN EL HISTORIAL DEL USUARIO
+app.post(
+    "/api/identify",
+    authMiddleware,
+    upload.single("image"),
+    async (req, res) => {
+        try {
+            if (!req.file) {
+                return res.status(400).json({
+                    estado: "error",
+                    mensaje: "No se recibió ninguna imagen."
+                });
+            }
+
+            const nombreArchivo = String(
+                req.file.originalname || "imagen"
+            ).slice(0, 255);
+
+            const hashImagen = hashTexto(req.file.buffer);
+
+            console.log(
+                "Solicitud de análisis:",
+                nombreArchivo,
+                "Usuario:",
+                req.usuario.id_usuario
+            );
+
+            let [analisis] = await db.query(
+                `SELECT id_analisis, resultado
+                 FROM analisis_imagenes
+                 WHERE hash_imagen = ?
+                 LIMIT 1`,
+                [hashImagen]
+            );
+
+            let reutilizado = analisis.length > 0;
+
+            if (!reutilizado) {
+                const ai = await getGemini();
+                const imagenBase64 = req.file.buffer.toString("base64");
+
+                const prompt = `
+Eres un asistente especializado en insectos y biodiversidad de Colombia.
+Analiza cuidadosamente la fotografía enviada.
+
+Responde en español utilizando esta estructura:
+
+Nombre común:
+Nombre científico:
+Descripción:
+Relación con las plantas:
+¿Es beneficioso o perjudicial?
+Nivel de riesgo:
+Recomendaciones:
+
+INSTRUCCIONES:
+- Identifica el insecto únicamente si tienes suficiente información visual.
+- Si no reconoces la especie, dilo claramente.
+- No inventes nombres científicos ni características.
+- Explica su relación con las plantas.
+- Indica si representa algún riesgo para las personas.
+- Ofrece recomendaciones sencillas y seguras.
+- No recomiendes pesticidas peligrosos.
+- Si la fotografía no muestra un insecto, indícalo.
+- Utiliza explicaciones claras y educativas.
+`;
+
+                const response = await generateWithRetry(ai, {
+                    model: "gemini-3.5-flash-lite",
+                    contents: [
+                        {
+                            inlineData: {
+                                mimeType: req.file.mimetype,
+                                data: imagenBase64
+                            }
+                        },
+                        prompt
+                    ]
+                });
+
+                const resultadoIA = response.text;
+
+                if (!resultadoIA) {
+                    throw new Error("Gemini no devolvió un resultado");
+                }
+
+                try {
+                    const [insertado] = await db.query(
+                        `INSERT INTO analisis_imagenes
+                         (hash_imagen, mime_type, resultado, nombre_archivo_referencia)
+                         VALUES (?, ?, ?, ?)`,
+                        [
+                            hashImagen,
+                            req.file.mimetype,
+                            resultadoIA,
+                            nombreArchivo
+                        ]
                     );
 
                     analisis = [{
@@ -867,6 +1013,8 @@ INSTRUCCIONES:
 );
 
 // PREGUNTAS SOBRE EL INSECTO
+
+
 app.post("/api/ask", authMiddleware, async (req, res) => {
     try {
         const { question, insectInfo } = req.body;
