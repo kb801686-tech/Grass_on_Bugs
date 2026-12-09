@@ -704,16 +704,147 @@ function renderResult(text) {
         }
 
         if (campo.clave === "Nivel de riesgo") {
+
+function renderResult(text) {
+    resultContent.replaceChildren();
+
+    const campos = [
+        {
+            clave: "Nombre común",
+            variantes: ["Nombre común", "Nombre comun"],
+            icono: "🐞",
+            clase: "full-width"
+        },
+        {
+            clave: "Nombre científico",
+            variantes: ["Nombre científico", "Nombre cientifico"],
+            icono: "🔬"
+        },
+        {
+            clave: "Descripción",
+            variantes: ["Descripción", "Descripcion"],
+            icono: "📋"
+        },
+        {
+            clave: "Relación con las plantas",
+            variantes: ["Relación con las plantas", "Relacion con las plantas"],
+            icono: "🌱"
+        },
+        {
+            clave: "Beneficio o perjuicio",
+            variantes: [
+                "Beneficio o perjuicio",
+                "¿Es beneficioso o perjudicial?",
+                "Es beneficioso o perjudicial"
+            ],
+            icono: "⚖️"
+        },
+        {
+            clave: "Nivel de riesgo",
+            variantes: ["Nivel de riesgo", "Riesgo"],
+            icono: "⚠️"
+        },
+        {
+            clave: "Recomendaciones",
+            variantes: ["Recomendaciones", "Recomendación"],
+            icono: "💡",
+            clase: "full-width"
+        }
+    ];
+
+    const normalizar = valor =>
+        valor
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[*_#]/g, "")
+            .trim();
+
+    const datos = {};
+    campos.forEach(campo => {
+        datos[campo.clave] = [];
+    });
+
+    let campoActual = "Descripción";
+
+    String(text).split("\n").forEach(linea => {
+        let limpia = linea.trim();
+
+        if (!limpia) return;
+
+        limpia = limpia.replace(/^[-•*]\s*/, "");
+
+        const lineaNormalizada = normalizar(limpia);
+
+        const encontrado = campos.find(campo =>
+            campo.variantes.some(etiqueta => {
+                const etiquetaNormalizada = normalizar(etiqueta);
+                return lineaNormalizada.startsWith(etiquetaNormalizada + ":") ||
+                       lineaNormalizada === etiquetaNormalizada;
+            })
+        );
+
+        if (encontrado) {
+            campoActual = encontrado.clave;
+
+            const etiqueta = encontrado.variantes.find(nombre => {
+                const nombreNormalizado = normalizar(nombre);
+                return lineaNormalizada.startsWith(nombreNormalizado + ":") ||
+                       lineaNormalizada === nombreNormalizado;
+            });
+
+            let contenido = limpia
+                .replace(/^[*_#]+|[*_#]+$/g, "")
+                .slice(etiqueta.length)
+                .replace(/^[:\s-]+/, "")
+                .trim();
+
+            if (contenido) {
+                datos[campoActual].push(contenido);
+            }
+        } else {
+            datos[campoActual].push(limpia.replace(/[*_]/g, ""));
+        }
+    });
+
+    campos.forEach(campo => {
+        const contenido = datos[campo.clave].join("\n").trim();
+
+        if (!contenido) return;
+
+        const tarjeta = document.createElement("article");
+        tarjeta.className = "result-card";
+
+        if (campo.clase) {
+            tarjeta.classList.add(campo.clase);
+        }
+
+        const contenidoNormalizado = normalizar(contenido);
+
+        if (campo.clave === "Nivel de riesgo") {
             tarjeta.classList.add("risk-card");
 
-            const riesgo = normalizar(contenido);
-
-            if (riesgo.includes("alto")) {
+            if (contenidoNormalizado.includes("alto")) {
                 tarjeta.classList.add("risk-high");
-            } else if (riesgo.includes("medio")) {
+            } else if (contenidoNormalizado.includes("medio")) {
                 tarjeta.classList.add("risk-medium");
             } else {
                 tarjeta.classList.add("risk-low");
+            }
+        }
+
+        if (campo.clave === "Beneficio o perjuicio") {
+            if (
+                contenidoNormalizado.includes("beneficioso") ||
+                contenidoNormalizado.includes("beneficia")
+            ) {
+                tarjeta.classList.add("benefit-card");
+            } else if (
+                contenidoNormalizado.includes("perjudicial") ||
+                contenidoNormalizado.includes("danino") ||
+                contenidoNormalizado.includes("plaga")
+            ) {
+                tarjeta.classList.add("harm-card");
             }
         }
 
@@ -729,6 +860,7 @@ function renderResult(text) {
         resultContent.appendChild(tarjeta);
     });
 }
+
 
 // ======================================
 // CONSEJOS PARA FOTOGRAFIAR
