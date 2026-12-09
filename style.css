@@ -1109,3 +1109,78 @@ footer b {
         width: 100%;
     }
 }
+
+/* =========================================
+   MEJORAS VISUALES DE LOS RESULTADOS
+========================================= */
+
+.result-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    border-left: 4px solid #a8c6a3;
+}
+
+.result-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 7px 18px rgba(49, 95, 56, 0.08);
+}
+
+.result-card h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    letter-spacing: 0.1px;
+}
+
+.result-card p {
+    overflow-wrap: anywhere;
+}
+
+/* TARJETA DEL NOMBRE DEL INSECTO */
+
+.result-card.full-width:first-child {
+    background: #edf4e9;
+    border-left-color: #477c4b;
+}
+
+.result-card.full-width:first-child h3 {
+    color: #315f38;
+    font-size: 16px;
+}
+
+/* NIVEL DE RIESGO */
+
+.result-card.risk-card {
+    border-left-color: #d5a34b;
+}
+
+.result-card.risk-low {
+    background: #eef6ec;
+    border-left-color: #5b9b60;
+}
+
+.result-card.risk-medium {
+    background: #fff8e9;
+    border-left-color: #d5a34b;
+}
+
+.result-card.risk-high {
+    background: #fff0ed;
+    border-left-color: #c76a5d;
+}
+
+/* AJUSTES PARA CELULARES */
+
+@media (max-width: 620px) {
+    .result-card {
+        padding: 17px;
+    }
+
+    .result-card h3 {
+        font-size: 13px;
+    }
+
+    .result-card p {
+        font-size: 13px;
+    }
+}
