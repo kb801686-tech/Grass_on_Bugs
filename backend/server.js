@@ -5,7 +5,6 @@ const multer = require("multer");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
-const nodemailer = require("nodemailer");
 const { OAuth2Client } = require("google-auth-library");
 require("dotenv").config();
 
@@ -17,6 +16,11 @@ const JWT_SECRET = process.env.JWT_SECRET;
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const FRONTEND_URL = (process.env.FRONTEND_URL || "http://localhost:5500").replace(/\/$/, "");
 const googleClient = GOOGLE_CLIENT_ID ? new OAuth2Client(GOOGLE_CLIENT_ID) : null;
+
+// CONFIGURACION DE EMAILJS
+const EMAILJS_SERVICE_ID = process.env.EMAILJS_SERVICE_ID;
+const EMAILJS_TEMPLATE_ID = process.env.EMAILJS_TEMPLATE_ID;
+const EMAILJS_PUBLIC_KEY = process.env.EMAILJS_PUBLIC_KEY;
 
 // CONFIGURACION GENERAL
 const allowedOrigins = (process.env.FRONTEND_URL || "")
@@ -63,22 +67,45 @@ async function getGemini() {
     });
 }
 
-function getMailer() {
-    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-        throw new Error("Falta configurar el servicio de correo SMTP");
+// ENVIAR CORREO MEDIANTE EMAILJS (API HTTPS)
+async function enviarCorreoRecuperacion(usuario, enlace) {
+    if (
+        !EMAILJS_SERVICE_ID ||
+        !EMAILJS_TEMPLATE_ID ||
+        !EMAILJS_PUBLIC_KEY
+    ) {
+        throw new Error("Falta configurar las variables de EmailJS en Render");
     }
 
-    const port = Number(process.env.SMTP_PORT || 587);
-
-    return nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port,
-        secure: port === 465,
-        auth: {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS
+    const respuesta = await fetch(
+        "https://api.emailjs.com/api/v1.0/email/send",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                service_id: EMAILJS_SERVICE_ID,
+                template_id: EMAILJS_TEMPLATE_ID,
+                user_id: EMAILJS_PUBLIC_KEY,
+                template_params: {
+                    to_email: usuario.email,
+                    to_name: usuario.name,
+                    reset_link: enlace
+                }
+            }),
+            signal: AbortSignal.timeout(20000)
         }
-    });
+    );
+
+    const resultado = await respuesta.text();
+
+    if (!respuesta.ok) {
+        console.error("Respuesta de EmailJS:", resultado);
+        throw new Error(`EmailJS rechazó el envío (HTTP ${respuesta.status})`);
+    }
+
+    console.log("Correo de recuperación enviado mediante EmailJS.");
 }
 
 async function generateWithRetry(ai, config, maxAttempts = 4) {
@@ -542,28 +569,10 @@ app.post("/api/auth/forgot-password", async (req, res) => {
             [usuarios[0].id_usuario, tokenHash, expira]
         );
 
-            const enlace =
-             `${FRONTEND_URL}/?token=${encodeURIComponent(token)}`;
+        const enlace =
+            `${FRONTEND_URL}/?token=${encodeURIComponent(token)}`;
 
-        const mailer = getMailer();
-
-        await mailer.sendMail({
-            from: process.env.EMAIL_FROM || process.env.SMTP_USER,
-            to: usuarios[0].email,
-            subject: "Recupera tu contraseña - Grass on Bugs",
-            text: `Hola ${usuarios[0].name},
-
-Para crear una nueva contraseña, abre este enlace (válido durante una hora):
-${enlace}
-
-Si no solicitaste este cambio, ignora este mensaje.`,
-            html: `
-                <p>Hola ${String(usuarios[0].name).replace(/[&<>"']/g, "")},</p>
-                <p>Para crear una nueva contraseña, abre el siguiente enlace. Es válido durante una hora:</p>
-                <p><a href="${enlace}">Restablecer contraseña</a></p>
-                <p>Si no solicitaste este cambio, ignora este mensaje.</p>
-            `
-        });
+        await enviarCorreoRecuperacion(usuarios[0], enlace);
 
         res.json(respuestaSegura);
 
@@ -700,57 +709,7 @@ app.get("/api/history/:id", authMiddleware, async (req, res) => {
         if (!Number.isSafeInteger(id) || id <= 0) {
             return res.status(400).json({
                 estado: "error",
-                mensaje: "Identificador no válido."
-            });
-        }
-
-        const [filas] = await db.query(
-            `SELECT a.id_analisis AS id_identificacion,
-                    h.nombre_archivo,
-                    a.resultado,
-                    h.fecha_consulta AS fecha
-             FROM historial_usuario h
-             INNER JOIN analisis_imagenes a
-                ON a.id_analisis = h.id_analisis
-             WHERE h.id_usuario = ?
-             AND h.id_analisis = ?
-             LIMIT 1`,
-            [req.usuario.id_usuario, id]
-        );
-
-        if (!filas.length) {
-            return res.status(404).json({
-                estado: "error",
-                mensaje: "No se encontró esa identificación en tu historial."
-            });
-        }
-
-        res.json({
-            estado: "correcto",
-            identificacion: filas[0]
-        });
-
-    } catch (error) {
-        console.error("Error al consultar identificación:", error.message);
-
-        res.status(500).json({
-            estado: "error",
-            mensaje: "No se pudo recuperar la identificación."
-        });
-    }
-});
-
-// IDENTIFICAR INSECTOS Y REUTILIZAR ANALISIS DE IMAGENES IDENTICAS
-app.post(
-    "/api/identify",
-    authMiddleware,
-    upload.single("image"),
-    async (req, res) => {
-        try {
-            if (!req.file) {
-                return res.status(400).json({
-                    estado: "error",
-                    mensaje: "No se recibió ninguna imagen."
+      mensaje: "No se recibió ninguna imagen."
                 });
             }
 
@@ -767,7 +726,6 @@ app.post(
                 req.usuario.id_usuario
             );
 
-            // BUSCAR SI LA IMAGEN YA FUE ANALIZADA
             let [analisis] = await db.query(
                 `SELECT id_analisis, resultado
                  FROM analisis_imagenes
@@ -778,7 +736,6 @@ app.post(
 
             let reutilizado = analisis.length > 0;
 
-            // SI NO EXISTE, ANALIZAR CON GEMINI
             if (!reutilizado) {
                 const ai = await getGemini();
                 const imagenBase64 = req.file.buffer.toString("base64");
@@ -847,7 +804,6 @@ INSTRUCCIONES:
                     }];
 
                 } catch (error) {
-                    // EVITAR DUPLICADOS SI DOS USUARIOS SUBEN A LA VEZ
                     if (error.code !== "ER_DUP_ENTRY") {
                         throw error;
                     }
@@ -868,7 +824,6 @@ INSTRUCCIONES:
                 throw new Error("No se pudo recuperar el análisis de la imagen");
             }
 
-            // GUARDAR EN EL HISTORIAL DEL USUARIO
             await db.query(
                 `INSERT INTO historial_usuario
                  (id_usuario, id_analisis, nombre_archivo)
