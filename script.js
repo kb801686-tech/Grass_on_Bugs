@@ -953,28 +953,111 @@ async function loadHistoryDetail(id) {
 // CHAT
 // ======================================
 
+
 function addChatMessage(message, sender) {
-    const bubble = document.createElement("div");
+    if (sender === "assistant") {
+        const card = document.createElement("article");
+        card.className = "chat-answer-card";
 
-    bubble.className = `chat-bubble ${sender}`;
-    bubble.textContent = message;
+        const header = document.createElement("div");
+        header.className = "chat-answer-header";
 
-    chatMessages.appendChild(bubble);
+        const icon = document.createElement("span");
+        icon.className = "chat-answer-icon";
+        icon.textContent = "✦";
+
+        const title = document.createElement("strong");
+        title.textContent = "Respuesta de Grass on Bugs";
+
+        const content = document.createElement("div");
+        content.className = "chat-answer-content";
+
+        header.append(icon, title);
+        card.append(header, content);
+
+        const lines = String(message).replace(/\r/g, "").split("\n");
+        let paragraph = [];
+        let list = null;
+
+        const cleanText = value => value
+            .replace(/^#{1,6}\s*/, "")
+            .replace(/\*\*(.*?)\*\*/g, "$1")
+            .replace(/\*(.*?)\*/g, "$1")
+            .replace(/__(.*?)__/g, "$1")
+            .replace(/_(.*?)_/g, "$1")
+            .trim();
+
+        const flushParagraph = () => {
+            if (!paragraph.length) return;
+            const p = document.createElement("p");
+            p.textContent = paragraph.join(" ");
+            content.appendChild(p);
+            paragraph = [];
+        };
+
+        const closeList = () => {
+            if (list) {
+                content.appendChild(list);
+                list = null;
+            }
+        };
+
+        lines.forEach(line => {
+            const trimmed = line.trim();
+
+            if (!trimmed) {
+                flushParagraph();
+                closeList();
+                return;
+            }
+
+            if (/^[-•*]\s+/.test(trimmed)) {
+                flushParagraph();
+                if (!list) list = document.createElement("ul");
+
+                const item = document.createElement("li");
+                item.textContent = cleanText(
+                    trimmed.replace(/^[-•*]\s+/, "")
+                );
+
+                list.appendChild(item);
+                return;
+            }
+
+            closeList();
+
+            if (/^#{1,6}\s+/.test(trimmed)) {
+                flushParagraph();
+
+                const heading = document.createElement("h4");
+                heading.textContent = cleanText(trimmed);
+                content.appendChild(heading);
+            } else {
+                paragraph.push(cleanText(trimmed));
+            }
+        });
+
+        flushParagraph();
+        closeList();
+
+        if (!content.childElementCount) {
+            const p = document.createElement("p");
+            p.textContent = String(message);
+            content.appendChild(p);
+        }
+
+        chatMessages.appendChild(card);
+
+    } else {
+        const bubble = document.createElement("div");
+        bubble.className = "chat-bubble user";
+        bubble.textContent = message;
+        chatMessages.appendChild(bubble);
+    }
 
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
-function resetChat() {
-    chatMessages.replaceChildren();
-
-    addChatMessage(
-        "¡Hola! 🐛 Ya conozco la información de este insecto. ¿Qué te gustaría saber?",
-        "assistant"
-    );
-
-    questionInput.value = "";
-    questionStatus.textContent = "";
-}
 
 // ======================================
 // HACER PREGUNTAS A GEMINI
