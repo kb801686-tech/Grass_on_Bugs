@@ -57,20 +57,8 @@ input {
     pointer-events: none;
     z-index: 0;
     opacity: 0.85;
-
-    -webkit-mask-image: linear-gradient(
-        to right,
-        black 0%,
-        black 45%,
-        transparent 100%
-    );
-
-    mask-image: linear-gradient(
-        to right,
-        black 0%,
-        black 45%,
-        transparent 100%
-    );
+    -webkit-mask-image: linear-gradient(to right, black 0%, black 45%, transparent 100%);
+    mask-image: linear-gradient(to right, black 0%, black 45%, transparent 100%);
 }
 
 .foliage-left {
@@ -286,12 +274,7 @@ main {
     width: min(31vw, 360px);
     aspect-ratio: 1;
     border-radius: 50%;
-    background: radial-gradient(
-        circle,
-        #e3eddd,
-        #f0f5ec 62%,
-        transparent 72%
-    );
+    background: radial-gradient(circle, #e3eddd, #f0f5ec 62%, transparent 72%);
 }
 
 .float-tag {
@@ -317,7 +300,6 @@ main {
     0%, 100% {
         transform: translateY(0);
     }
-
     50% {
         transform: translateY(-7px);
     }
@@ -504,7 +486,7 @@ main {
 }
 
 /* =========================================
-   DESCUBRIR INSECTOS
+   CATALOGO DE INSECTOS
 ========================================= */
 
 .discover {
@@ -522,37 +504,52 @@ main {
 .cards {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 19px;
+    align-items: stretch;
+    gap: 22px;
 }
 
 .card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 18px;
-    background: white;
-    transition: 0.25s;
+    background: #fff;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
 .card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 18px 45px #252b300d;
+    box-shadow: 0 15px 35px #252b3010;
 }
+
+/* Imagen del insecto */
 
 .bug-bg {
-    height: 155px;
-    display: grid;
-    place-items: center;
     position: relative;
+    display: block;
+    width: 100%;
+    height: 190px;
+    flex: 0 0 190px;
+    overflow: hidden;
+    background: #f0f5ed;
 }
 
-
- .bug-bg > img {
+.bug-bg > img {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    display: block;
-    position: relative;
+    object-position: center;
+    position: absolute;
+    inset: 0;
     z-index: 1;
+    transition: transform 0.35s ease;
+}
+
+.card:hover .bug-bg > img {
+    transform: scale(1.035);
 }
 
 .green-bg {
@@ -567,17 +564,21 @@ main {
     background: #f0f2f5;
 }
 
+/* Etiquetas de las imágenes */
+
 .bug-bg label {
     position: absolute;
     left: 12px;
-    bottom: 11px;
-    padding: 7px 9px;
+    bottom: 12px;
+    z-index: 2;
+    display: inline-block;
+    max-width: calc(100% - 24px);
+    padding: 7px 10px;
     border-radius: 7px;
     background: #e1efdf;
     color: #3d7042;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 700;
-   z-index: 2;
 }
 
 .bug-bg label.warning {
@@ -585,29 +586,64 @@ main {
     color: #98652c;
 }
 
+/* Contenido de las tarjetas */
+
 .card-content {
-    padding: 17px 18px 20px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    padding: 19px 19px 21px;
 }
 
 .card h3 {
-    margin: 0 0 8px;
-    font-size: 15px;
+    margin: 0 0 10px;
+    color: #2f4933;
+    font-size: 17px;
+    line-height: 1.35;
 }
 
 .card p {
-    min-height: 50px;
+    min-height: 0;
     margin: 0;
     color: var(--muted);
+    font-size: 12px;
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+}
+
+.card-details {
+    display: grid;
+    gap: 9px;
+    margin: 15px 0 0;
+    padding: 13px 0 0 17px;
+    border-top: 1px solid #edf1ea;
+    color: #68746a;
     font-size: 11px;
     line-height: 1.7;
 }
 
+.card-details li {
+    padding-left: 2px;
+}
+
+.card-details strong {
+    color: #3d6041;
+}
+
 .card-content > a {
     display: inline-block;
-    margin-top: 13px;
+    align-self: flex-start;
+    margin-top: auto;
+    padding-top: 17px;
     color: var(--green);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
+}
+
+.card-content > a:hover {
+    color: var(--green-dark);
+    text-decoration: underline;
 }
 
 .disclaimer {
@@ -672,7 +708,7 @@ main {
 .result-section {
     margin-top: 30px;
     padding: 28px;
-    background: #ffffff;
+    background: #fff;
     border: 1px solid #dce8dc;
     border-radius: 18px;
     box-shadow: 0 8px 25px rgba(30, 70, 40, 0.06);
@@ -687,8 +723,6 @@ main {
     color: #315b3b;
 }
 
-/* CONTENEDOR DE TARJETAS */
-
 .result-content {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -702,19 +736,28 @@ main {
     overflow-wrap: anywhere;
 }
 
-/* TARJETAS INDIVIDUALES */
-
 .result-card {
     padding: 20px;
     background: #f5f8f3;
     border: 1px solid #e0eade;
+    border-left: 4px solid #a8c6a3;
     border-radius: 14px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.result-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 7px 18px rgba(49, 95, 56, 0.08);
 }
 
 .result-card h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 0 0 10px;
     color: #315f38;
     font-size: 14px;
+    letter-spacing: 0.1px;
 }
 
 .result-card p {
@@ -723,10 +766,40 @@ main {
     font-size: 13px;
     line-height: 1.8;
     white-space: pre-line;
+    overflow-wrap: anywhere;
 }
 
 .result-card.full-width {
     grid-column: 1 / -1;
+}
+
+.result-card.full-width:first-child {
+    background: #edf4e9;
+    border-left-color: #477c4b;
+}
+
+.result-card.full-width:first-child h3 {
+    color: #315f38;
+    font-size: 16px;
+}
+
+.result-card.risk-card {
+    border-left-color: #d5a34b;
+}
+
+.result-card.risk-low {
+    background: #eef6ec;
+    border-left-color: #5b9b60;
+}
+
+.result-card.risk-medium {
+    background: #fff8e9;
+    border-left-color: #d5a34b;
+}
+
+.result-card.risk-high {
+    background: #fff0ed;
+    border-left-color: #c76a5d;
 }
 
 /* =========================================
@@ -795,241 +868,13 @@ footer b {
 }
 
 /* =========================================
-   DISEÑO RESPONSIVE
+   HISTORIAL DE IDENTIFICACIONES
 ========================================= */
-
-@media (max-width: 850px) {
-
-    .foliage-left,
-    .foliage-right {
-        width: 85px;
-        background-size: 85px auto;
-        opacity: 0.6;
-    }
-
-    .topbar {
-        padding-inline: 18px;
-    }
-
-    .brand span {
-        display: none;
-    }
-
-    .topbar nav {
-        gap: 15px;
-    }
-
-    .hero {
-        padding-inline: 35px;
-        gap: 15px;
-    }
-
-    .hero-art img {
-        width: 100%;
-    }
-
-    .history {
-        margin-inline: 25px;
-    }
-}
-
-@media (max-width: 620px) {
-
-    .foliage-left,
-    .foliage-right {
-        width: 190px;
-        background-size: 190px 800px;
-        background-repeat: repeat-y;
-        background-position: left top;
-        opacity: 1;
-        filter: drop-shadow(
-            4px 5px 3px rgba(20, 75, 45, 0.18)
-        );
-    }
-
-    .topbar {
-        height: 68px;
-        padding-inline: 12px;
-        gap: 10px;
-    }
-
-    .brand img {
-        width: 39px;
-        height: 39px;
-    }
-
-    .topbar nav {
-        gap: 12px;
-        font-size: 10px;
-    }
-
-    .topbar nav a:nth-child(n+3) {
-        display: none;
-    }
-
-    .small-button {
-        font-size: 10px;
-        padding: 11px 10px;
-    }
-
-    .hero {
-        grid-template-columns: 1fr;
-        padding: 45px 23px 38px;
-        gap: 5px;
-    }
-
-    .hero h1 {
-        font-size: clamp(36px, 10vw, 49px);
-        letter-spacing: -1.9px;
-    }
-
-    .hero-art {
-        min-height: 300px;
-    }
-
-    .hero-art img {
-        max-width: 320px;
-        max-height: 330px;
-    }
-
-    .halo {
-        width: 270px;
-    }
-
-    .float-tag {
-        bottom: 2px;
-        font-size: 9px;
-    }
-
-    .section {
-        padding-inline: 19px;
-    }
-
-    .heading {
-        align-items: start;
-    }
-
-    .step {
-        display: none;
-    }
-
-    .upload {
-        padding: 25px 13px;
-    }
-
-    .upload .actions {
-        gap: 8px;
-    }
-
-    .upload .button {
-        padding: 12px;
-    }
-
-    .discover {
-        padding-top: 60px;
-    }
-
-    .cards {
-        grid-template-columns: 1fr;
-        gap: 13px;
-    }
-
-.card {
-    display: block;
-}
-
-.bug-bg {
-    width: 100%;
-    height: 155px;
-    min-height: 155px;
-}
-
-.bug-bg > img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.card-content {
-    width: 100%;
-    box-sizing: border-box;
-    min-width: 0;
-
-    }
-
-    .bug-bg > span {
-        font-size: 42px;
-    }
-
-    .bug-bg label {
-        left: 5px;
-        right: 5px;
-        text-align: center;
-        font-size: 7px;
-        padding: 6px 3px;
-    }
-
-    .card-content {
-        padding: 14px 12px;
-    }
-
-    .card p {
-        min-height: 0;
-    }
-
-    .history {
-        margin: 8px 19px 40px;
-        padding: 16px;
-        align-items: start;
-        flex-wrap: wrap;
-    }
-
-    .history > div:nth-child(2) {
-        flex: 1;
-        min-width: 170px;
-    }
-
-    .history > span {
-        margin-left: 60px;
-    }
-
-    .result-section {
-        padding: 18px;
-    }
-
-    .result-content {
-        grid-template-columns: 1fr;
-    }
-
-    .result-card.full-width {
-        grid-column: auto;
-    }
-
-    footer {
-        justify-content: center;
-        flex-wrap: wrap;
-        text-align: center;
-    }
-}
-
-/* =========================================
-   ACCESIBILIDAD
-========================================= */
-
-@media (prefers-reduced-motion: reduce) {
-
-    *,
-    *::before,
-    *::after {
-        scroll-behavior: auto !important;
-        animation-duration: 0.01ms !important;
-        transition-duration: 0.01ms !important;
-    }
-}
-/* HISTORIAL DE IDENTIFICACIONES */
 
 .history-section {
-    padding: 60px 0;
+    max-width: 1104px;
+    margin: 0 auto;
+    padding: 60px 24px;
 }
 
 .history-count {
@@ -1055,7 +900,7 @@ footer b {
     justify-content: space-between;
     gap: 15px;
     padding: 18px 20px;
-    background: #ffffff;
+    background: #fff;
     border: 1px solid #e4e9e1;
     border-radius: 15px;
     transition: 0.2s ease;
@@ -1118,95 +963,9 @@ footer b {
     color: #a33b3b;
 }
 
-@media (max-width: 600px) {
-    .history-item {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .history-item button {
-        width: 100%;
-    }
-}
-
 /* =========================================
-   MEJORAS VISUALES DE LOS RESULTADOS
+   CHAT: RESPUESTAS DE GEMINI
 ========================================= */
-
-.result-card {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-    border-left: 4px solid #a8c6a3;
-}
-
-.result-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 7px 18px rgba(49, 95, 56, 0.08);
-}
-
-.result-card h3 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-    letter-spacing: 0.1px;
-}
-
-.result-card p {
-    overflow-wrap: anywhere;
-}
-
-/* TARJETA DEL NOMBRE DEL INSECTO */
-
-.result-card.full-width:first-child {
-    background: #edf4e9;
-    border-left-color: #477c4b;
-}
-
-.result-card.full-width:first-child h3 {
-    color: #315f38;
-    font-size: 16px;
-}
-
-/* NIVEL DE RIESGO */
-
-.result-card.risk-card {
-    border-left-color: #d5a34b;
-}
-
-.result-card.risk-low {
-    background: #eef6ec;
-    border-left-color: #5b9b60;
-}
-
-.result-card.risk-medium {
-    background: #fff8e9;
-    border-left-color: #d5a34b;
-}
-
-.result-card.risk-high {
-    background: #fff0ed;
-    border-left-color: #c76a5d;
-}
-
-/* AJUSTES PARA CELULARES */
-
-@media (max-width: 620px) {
-    .result-card {
-        padding: 17px;
-    }
-
-    .result-card h3 {
-        font-size: 13px;
-    }
-
-    .result-card p {
-        font-size: 13px;
-    }
-}
-
-/* ======================================
-   CHAT: RESPUESTAS DE GEMINI EN TARJETAS
-====================================== */
 
 .chat-messages {
     display: flex;
@@ -1341,24 +1100,233 @@ footer b {
     cursor: wait;
 }
 
-/* INFORMACIÓN AMPLIADA DEL CATÁLOGO */
+/* =========================================
+   DISEÑO RESPONSIVE
+========================================= */
 
-.card-details {
-    display: grid;
-    gap: 7px;
-    margin: 12px 0 0;
-    padding: 11px 0 0 15px;
-    border-top: 1px solid #edf1ea;
-    color: #68746a;
-    font-size: 10px;
-    line-height: 1.65;
+@media (max-width: 1000px) {
+    .cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
-.card-details strong {
-    color: #3d6041;
+@media (max-width: 850px) {
+    .foliage-left,
+    .foliage-right {
+        width: 85px;
+        background-size: 85px auto;
+        opacity: 0.6;
+    }
+
+    .topbar {
+        padding-inline: 18px;
+    }
+
+    .brand span {
+        display: none;
+    }
+
+    .topbar nav {
+        gap: 15px;
+    }
+
+    .hero {
+        padding-inline: 35px;
+        gap: 15px;
+    }
+
+    .hero-art img {
+        width: 100%;
+    }
+
+    .history {
+        margin-inline: 25px;
+    }
 }
 
 @media (max-width: 620px) {
+    .foliage-left,
+    .foliage-right {
+        width: 190px;
+        background-size: 190px 800px;
+        background-repeat: repeat-y;
+        background-position: left top;
+        opacity: 1;
+        filter: drop-shadow(4px 5px 3px rgba(20, 75, 45, 0.18));
+    }
+
+    .topbar {
+        height: 68px;
+        padding-inline: 12px;
+        gap: 10px;
+    }
+
+    .brand img {
+        width: 39px;
+        height: 39px;
+    }
+
+    .topbar nav {
+        gap: 12px;
+        font-size: 10px;
+    }
+
+    .topbar nav a:nth-child(n+3) {
+        display: none;
+    }
+
+    .small-button {
+        font-size: 10px;
+        padding: 11px 10px;
+    }
+
+    .hero {
+        grid-template-columns: 1fr;
+        padding: 45px 23px 38px;
+        gap: 5px;
+    }
+
+    .hero h1 {
+        font-size: clamp(36px, 10vw, 49px);
+        letter-spacing: -1.9px;
+    }
+
+    .hero-art {
+        min-height: 300px;
+    }
+
+    .hero-art img {
+        max-width: 320px;
+        max-height: 330px;
+    }
+
+    .halo {
+        width: 270px;
+    }
+
+    .float-tag {
+        bottom: 2px;
+        font-size: 9px;
+    }
+
+    .section {
+        padding-inline: 19px;
+    }
+
+    .heading {
+        align-items: flex-start;
+    }
+
+    .step {
+        display: none;
+    }
+
+    .upload {
+        padding: 25px 13px;
+    }
+
+    .upload .actions {
+        gap: 8px;
+    }
+
+    .upload .button {
+        padding: 12px;
+    }
+
+    .discover {
+        padding-top: 60px;
+    }
+
+    .cards {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .card {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .bug-bg {
+        height: 190px;
+        flex-basis: 190px;
+    }
+
+    .card-content {
+        padding: 17px 16px 19px;
+    }
+
+    .card h3 {
+        font-size: 16px;
+    }
+
+    .card p {
+        font-size: 12px;
+    }
+
+    .card-details {
+        font-size: 11px;
+    }
+
+    .bug-bg label {
+        left: 10px;
+        bottom: 10px;
+        font-size: 9px;
+    }
+
+    .history {
+        margin: 8px 19px 40px;
+        padding: 16px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .history > div:nth-child(2) {
+        flex: 1;
+        min-width: 170px;
+    }
+
+    .history > span {
+        margin-left: 60px;
+    }
+
+    .history-section {
+        padding: 40px 19px;
+    }
+
+    .history-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .history-item button {
+        width: 100%;
+    }
+
+    .result-section {
+        padding: 18px;
+    }
+
+    .result-content {
+        grid-template-columns: 1fr;
+    }
+
+    .result-card {
+        padding: 17px;
+    }
+
+    .result-card h3 {
+        font-size: 13px;
+    }
+
+    .result-card p {
+        font-size: 13px;
+    }
+
+    .result-card.full-width {
+        grid-column: auto;
+    }
+
     .chat-messages {
         padding: 12px;
         max-height: 380px;
@@ -1384,8 +1352,43 @@ footer b {
         min-height: 43px;
     }
 
-    .card-details {
-        font-size: 9px;
+    footer {
+        justify-content: center;
+        flex-wrap: wrap;
+        text-align: center;
     }
 }
 
+@media (max-width: 380px) {
+    .topbar {
+        gap: 6px;
+    }
+
+    .topbar nav {
+        gap: 8px;
+    }
+
+    .small-button {
+        padding: 9px 7px;
+        font-size: 9px;
+    }
+
+    .bug-bg {
+        height: 170px;
+        flex-basis: 170px;
+    }
+}
+
+/* =========================================
+   ACCESIBILIDAD
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
