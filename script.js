@@ -1057,7 +1057,17 @@ function addChatMessage(message, sender) {
 
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
+function resetChat() {
+    chatMessages.replaceChildren();
 
+    addChatMessage(
+        "¡Hola! 🐛 Ya conozco la información de este insecto. ¿Qué te gustaría saber?",
+        "assistant"
+    );
+
+    questionInput.value = "";
+    questionStatus.textContent = "";
+}
 
 // ======================================
 // HACER PREGUNTAS A GEMINI
