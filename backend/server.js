@@ -21,7 +21,7 @@ const googleClient = GOOGLE_CLIENT_ID ? new OAuth2Client(GOOGLE_CLIENT_ID) : nul
 const EMAILJS_SERVICE_ID = process.env.EMAILJS_SERVICE_ID;
 const EMAILJS_TEMPLATE_ID = process.env.EMAILJS_TEMPLATE_ID;
 const EMAILJS_PUBLIC_KEY = process.env.EMAILJS_PUBLIC_KEY;
-
+const EMAILJS_PRIVATE_KEY = process.env.EMAILJS_PRIVATE_KEY;
 // CONFIGURACION GENERAL
 const allowedOrigins = (process.env.FRONTEND_URL || "")
     .split(",")
@@ -72,7 +72,8 @@ async function enviarCorreoRecuperacion(usuario, enlace) {
     if (
         !EMAILJS_SERVICE_ID ||
         !EMAILJS_TEMPLATE_ID ||
-        !EMAILJS_PUBLIC_KEY
+        !EMAILJS_PUBLIC_KEY  ||
+        !EMAILJS_PRIVATE_KEY 
     ) {
         throw new Error("Falta configurar las variables de EmailJS en Render");
     }
@@ -88,6 +89,7 @@ async function enviarCorreoRecuperacion(usuario, enlace) {
                 service_id: EMAILJS_SERVICE_ID,
                 template_id: EMAILJS_TEMPLATE_ID,
                 user_id: EMAILJS_PUBLIC_KEY,
+                accessToken: EMAILJS_PRIVATE_KEY,
                 template_params: {
                     to_email: usuario.email,
                     to_name: usuario.name,
